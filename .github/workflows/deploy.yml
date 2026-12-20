@@ -38,3 +38,9 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_SEND_METRICS: 'false'
+      - name: Smoke test live
+        run: |
+          set -e
+          curl -fsS https://lithopolis.abetscrape.workers.dev/api/v1/health
+          curl -fsS "https://lithopolis.abetscrape.workers.dev/api/v1/resources?limit=1" > /dev/null
+          curl -fsS https://lithopolis.abetscrape.workers.dev/ | grep -q "THE CITY" || curl -fsS https://lithopolis.abetscrape.workers.dev/ | grep -q "LITHOPOLIS"

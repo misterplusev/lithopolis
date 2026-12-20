@@ -10,7 +10,8 @@ LITHOPOLIS is a browser-native, open-world economy MMO built on real geography. 
 
 ## Live
 
-- Game / tracker / waitlist: deployed by GitHub Actions → `lithopolis` Worker (see Actions deploy log for URL)
+**https://lithopolis.abetscrape.workers.dev** — landing page, live resource tracker, waitlist, public API.
+
 - API:
   - `GET /api/v1/health`
   - `GET /api/v1/world/epoch`
