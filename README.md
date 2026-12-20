@@ -6,7 +6,7 @@ LITHOPOLIS is a browser-native, open-world economy MMO built on real geography. 
 
 - **Launch district:** Seattle, Washington (Downtown & Pike Place, South Lake Union, University District, Elliott Bay Waterfront, Georgetown & SODO, Fremont & Ballard)
 - **Stack:** Cloudflare Workers + D1 + static assets, TypeScript monorepo, GitHub Actions
-- **Status:** Phase 1 — deterministic resource simulation v1 live, public API, live tracker, waitlist
+- **Status:** Phase 2 — playable slice live: accounts, real Seattle OSM geo-tiles, survey → harvest → craft loop, inventory + provenance, procedural hero art and ambient audio
 
 ## Live
 
@@ -20,6 +20,14 @@ LITHOPOLIS is a browser-native, open-world economy MMO built on real geography. 
   - `GET /api/v1/resources/:id`
   - `GET /api/v1/waves/:day`
   - `POST /api/v1/waitlist` `{ "handle": "name", "contact": "optional" }`
+
+## Playable slice (Phase 2)
+
+- **Accounts:** username + password (PBKDF2, 100k iterations), HttpOnly session cookies, no email.
+- **Real geo:** six Seattle districts built from OpenStreetMap via Overpass, projected to local meters, simplified, stored in D1, served at `/api/v1/geo/:zone` and drawn on canvas.
+- **Loop:** survey a district (reveals live spawns + hotspots for 24 h) → hand-harvest into lots with full stat provenance → craft tools/items with experimentation and shatter risk → inventory.
+- **Starter kit:** 250 credits, full energy, Field Scanner + Hand Harvester (limited charges).
+- **Assets:** hero key art is a hand-authored SVG (`apps/web/public/art/hero.svg`); ambient audio is generated in-browser with WebAudio (no audio files). No AI-image credits were available, so all art is procedural/vector.
 
 ## How it works
 

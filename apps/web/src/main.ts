@@ -1,4 +1,5 @@
 import './styles.css';
+import { initGame } from './game';
 
 interface Planet {
   zoneId: string;
@@ -299,6 +300,7 @@ async function boot(): Promise<void> {
     byId('stat-active').textContent = 'offline';
   }
   await loadResources();
+  await initGame();
 }
 
 void boot();

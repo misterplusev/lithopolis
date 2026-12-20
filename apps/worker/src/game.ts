@@ -331,13 +331,13 @@ async function handleSurvey(request: Request, env: GameEnv, user: SessionUser): 
   const nowIso = now.toISOString();
   const scanExpiry = new Date(Date.parse(nowIso) + SCAN_TTL_MS).toISOString();
   const rows = await env.DB.prepare(
-    `SELECT s.id, s.name, s.class, s.quality_tier, s.composite, s.pool_units, s.extracted_units, s.expires_at, sp.peak_conc
+    `SELECT s.id, s.name, s.class, s.quality_tier, s.composite, s.pool_units, s.extracted_units, s.expires_at, sp.peak_conc, sp.peak_x, sp.peak_y
      FROM spawns s JOIN spawn_planets sp ON sp.spawn_id = s.id
      WHERE sp.zone_id = ? AND s.state = 'ACTIVE' AND s.expires_at > ? AND s.extracted_units < s.pool_units
      ORDER BY sp.peak_conc DESC LIMIT 50`,
   )
     .bind(zoneId, nowIso)
-    .all<{ id: string; name: string; class: string; quality_tier: number; composite: number; pool_units: number; extracted_units: number; expires_at: string; peak_conc: number }>();
+    .all<{ id: string; name: string; class: string; quality_tier: number; composite: number; pool_units: number; extracted_units: number; expires_at: string; peak_conc: number; peak_x: number; peak_y: number }>();
 
   const stats = await loadSpawnStats(env, rows.results.map((r) => r.id));
   const scanStatements: D1PreparedStatement[] = [];
@@ -366,6 +366,8 @@ async function handleSurvey(request: Request, env: GameEnv, user: SessionUser): 
     remainingUnits: Math.max(0, row.pool_units - row.extracted_units),
     expiresAt: row.expires_at,
     concentration: row.peak_conc,
+    peakX: row.peak_x,
+    peakY: row.peak_y,
     scanExpiresAt: scanExpiry,
   }));
 
