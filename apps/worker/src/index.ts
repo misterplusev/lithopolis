@@ -16,30 +16,14 @@ import {
   type StatKey,
 } from '@lithopolis/core';
 
+import { json, error, clampInt } from './http';
+import { handleGameRequest } from './game';
+import { handleGeoRequest } from './geo';
+
 export interface Env {
   DB: D1Database;
   ASSETS: Fetcher;
-}
-
-const JSON_HEADERS = {
-  'content-type': 'application/json; charset=utf-8',
-  'access-control-allow-origin': '*',
-  'cache-control': 'no-store',
-};
-
-function json(data: unknown, status = 200): Response {
-  return new Response(JSON.stringify(data), { status, headers: JSON_HEADERS });
-}
-
-function error(status: number, code: string, message: string): Response {
-  return json({ ok: false, error: code, message }, status);
-}
-
-function clampInt(raw: string | null, fallback: number, min: number, max: number): number {
-  if (raw === null) return fallback;
-  const parsed = Number.parseInt(raw, 10);
-  if (Number.isNaN(parsed)) return fallback;
-  return Math.min(max, Math.max(min, parsed));
+  SESSION_SECRET?: string;
 }
 
 async function ensureWave(env: Env, epochDay: string): Promise<void> {
@@ -478,6 +462,21 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
         'access-control-max-age': '86400',
       },
     });
+  }
+
+  if (path.startsWith('/api/v1/geo')) {
+    return handleGeoRequest(env, path, method);
+  }
+  if (
+    path.startsWith('/api/v1/auth') ||
+    path.startsWith('/api/v1/player') ||
+    path === '/api/v1/survey' ||
+    path === '/api/v1/harvest' ||
+    path === '/api/v1/inventory' ||
+    path === '/api/v1/schematics' ||
+    path === '/api/v1/craft'
+  ) {
+    return handleGameRequest(request, env, path, method);
   }
 
   if (path === '/api/v1/health' && method === 'GET') {
