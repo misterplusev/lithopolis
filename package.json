@@ -1,0 +1,23 @@
+{
+  "name": "lithopolis",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "LITHOPOLIS — browser-native open-world economy MMO. The city is the mine.",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p packages/core/tsconfig.json --noEmit && tsc -p apps/worker/tsconfig.json --noEmit && tsc -p apps/web/tsconfig.json --noEmit",
+    "build:web": "npm run build -w @lithopolis/web",
+    "build": "npm run build:web",
+    "dev:worker": "npm run dev -w @lithopolis/worker",
+    "dev:web": "npm run dev -w @lithopolis/web"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.5"
+  }
+}
