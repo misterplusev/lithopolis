@@ -201,6 +201,6 @@ const GOLDEN_FIRST_SPAWN = {
   composite: 837,
   lifespanDays: 12,
   poolUnits: 4914,
-  zones: ['north-tempe'],
-  peaks: [[34, 51, 592]],
+  zones: ['georgetown-sodo'],
+  peaks: [[34, 51, 917]],
 };

@@ -12,8 +12,8 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "lithopolis-db",
-      "database_id": "f0116336-1841-408f-9b07-696ba5f83b37",
+      "database_name": "lithopolis-db-v2",
+      "database_id": "cb04e466-d3fc-403e-b21a-fc1625c63583",
       "migrations_dir": "migrations"
     }
   ],

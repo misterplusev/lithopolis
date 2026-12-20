@@ -44,7 +44,7 @@ Each class defines per-stat means and a shared sigma (≈ 120). A per-stat norma
 
 ## Planet assignment
 
-Each spawn is placed on 1–3 distinct Tempe zones chosen by weighted sampling using `zone.classBias[class]`. Per zone:
+Each spawn is placed on 1–3 distinct Seattle zones chosen by weighted sampling using `zone.classBias[class]`. Per zone:
 
 - `peakX`, `peakY` in a 64×64 sector grid (0–63)
 - `peakConc` 380–980, scaled by zone affinity
@@ -56,11 +56,11 @@ Concentration at `(x, y)` is a deterministic radial field around the peak (exten
 
 | Class | Primary stats | Zone bias |
 |---|---|---|
-| ore | hardness, density | industrial-east ×1.55, papago-park ×1.30 |
-| crystal | purity, conductivity | asu-campus ×1.30, mill-ave ×1.25 |
-| liquid | corrosion, purity | town-lake ×1.60 |
-| gas | thermal, purity | north-tempe ×1.10, town-lake ×1.10 |
-| biomass | bond, corrosion | papago-park ×1.30, north-tempe ×1.20 |
+| ore | hardness, density | georgetown-sodo ×1.55, fremont-ballard ×1.00 |
+| crystal | purity, conductivity | south-lake-union ×1.30, downtown-core ×1.25 |
+| liquid | corrosion, purity | elliot-bay ×1.60, georgetown-sodo ×1.10 |
+| gas | thermal, purity | elliot-bay ×1.15, fremont-ballard ×1.10 |
+| biomass | bond, corrosion | fremont-ballard ×1.20, university-district ×1.20 |
 
 ## Crafting (core math, Phase 2 wiring)
 

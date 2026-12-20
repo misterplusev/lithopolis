@@ -17,14 +17,14 @@ Never use Star Wars / SWG names, logos, audio, or footage. Mechanics only.
 
 | Time | Shot | On-screen text |
 |---|---|---|
-| 0–3 s | Black → scanner ping ripple over Tempe district map | "Every ore is unique." |
+| 0–3 s | Black → scanner ping ripple over Seattle district map | "Every ore is unique." |
 | 3–8 s | Resource tracker: stat card reveals randomized values; purity 903 Nimite | "Once it's gone, it's gone." |
-| 8–15 s | Tempe hotspot map zoom, harvester placement, extraction ticker | "Waves spawn daily. Pools run dry." |
+| 8–15 s | Seattle hotspot map zoom, harvester placement, extraction ticker | "Waves spawn daily. Pools run dry." |
 | 15–22 s | Crafting bench (Phase 2 UI): slot selection, experimentation sliders, quality reveal | "Push your experimentation." |
 | 22–28 s | Item card with provenance (lots used, crafter name) listed on market | "Sign your name to it." |
 | 28–35 s | Market board ticker + resource tracker timelapse + Daily Wave tracker | "No NPC shops. No fixed prices." |
 | 35–41 s | Two players trade / commission fulfilled | "Everything is player-made." |
-| 41–45 s | Logo over Tempe street horizon, URL | "Play free in your browser." |
+| 41–45 s | Logo over Seattle street horizon, URL | "Play free in your browser." |
 
 ## Voiceover (~105 words, ~43 s)
 

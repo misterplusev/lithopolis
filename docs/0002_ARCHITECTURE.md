@@ -10,12 +10,13 @@ Cloudflare Worker "lithopolis"
   ├── Static assets (apps/web/dist) — landing, tracker, waitlist
   ├── REST API /api/v1/* — resources, world, waitlist
   ├── Cron 00:05 UTC — generates daily resource wave
-  └── D1 "lithopolis-db" — waves, spawns, stats, planets, waitlist, events
+  └── D1 "lithopolis-db-v2" — waves, spawns, stats, planets, waitlist, events
 ```
 
 - **Source of truth:** GitHub `misterplusev/lithopolis` (public). CI builds/tests; push to `main` applies D1 migrations and deploys the Worker via Wrangler.
 - **Determinism:** resource waves are a pure function of `WORLD_SEED + epochDay`. The API lazily generates a missing wave; the cron is a convenience, not a dependency. Concurrent generation is idempotent (`INSERT OR IGNORE` with deterministic IDs, wave row written last).
 - **No local runtime:** no local server, no local data. Dev builds happen in cloud CI. Scratch used only for authoring commits is deleted.
+- **City swap:** launch district is Seattle. The original `lithopolis-db` is left untouched and unused; `lithopolis-db-v2` is the live database.
 
 ## Next (Phase 2+ — GTA-like layer)
 
@@ -36,15 +37,15 @@ Cloudflare Worker "lithopolis"
 - Every storage/game-logic dependency sits behind an interface so the real-time layer can move if free tiers change.
 - No secret values in code or logs; secrets live in GitHub Actions / Cloudflare bindings.
 
-### Tempe launch zones (initial sim coordinates)
+### Seattle launch zones (initial sim coordinates)
 
 | Zone | Type | Center (lat, lon) |
 |---|---|---|
-| mill-ave | commercial | 33.4266, -111.9407 |
-| asu-campus | institutional | 33.4242, -111.9281 |
-| town-lake | waterfront | 33.4340, -111.9430 |
-| papago-park | open-terrain | 33.4540, -111.9510 |
-| north-tempe | residential | 33.4388, -111.9310 |
-| industrial-east | industrial | 33.4210, -111.9180 |
+| downtown-core | commercial | 47.6097, -122.3373 |
+| south-lake-union | tech-campus | 47.6235, -122.3365 |
+| university-district | institutional | 47.6590, -122.3132 |
+| elliot-bay | waterfront | 47.6120, -122.3430 |
+| georgetown-sodo | industrial | 47.5520, -122.3330 |
+| fremont-ballard | residential | 47.6500, -122.3500 |
 
 Coordinates are placeholders for the geo pipeline; the tile build replaces them with real district polygons and road/building geometry.

@@ -4,7 +4,7 @@
 
 LITHOPOLIS is a browser-native, open-world economy MMO built on real geography. Every resource spawn is unique, finite, and temporary. Every tool, vehicle, and weapon is made by a player. No installs, no launchers — just a tab.
 
-- **Launch district:** Tempe, Arizona (Mill Avenue, ASU Campus, Town Lake, Papago Park, North Tempe, Industrial Corridor)
+- **Launch district:** Seattle, Washington (Downtown & Pike Place, South Lake Union, University District, Elliott Bay Waterfront, Georgetown & SODO, Fremont & Ballard)
 - **Stack:** Cloudflare Workers + D1 + static assets, TypeScript monorepo, GitHub Actions
 - **Status:** Phase 1 — deterministic resource simulation v1 live, public API, live tracker, waitlist
 
@@ -26,7 +26,7 @@ LITHOPOLIS is a browser-native, open-world economy MMO built on real geography. 
 1. **Daily waves.** Every 24h UTC a deterministic generator (`packages/core`) creates 38–52 new resource spawns from `worldSeed + epochDay`. Anyone can replay and verify a wave.
 2. **Unique stats.** Each spawn gets a 0–1000 vector across Purity, Density, Bond, Conductivity, Thermal, Corrosion, Hardness — with class profiles and an anti-correlation rule so there is never one "best" resource.
 3. **Finite and temporary.** Lifespans are 3–24 days and pools are finite. Once a spawn is depleted or expired, it is gone forever.
-4. **Real geography.** Spawns attach to Tempe districts weighted by class affinity. The geo-tile pipeline (Overture Maps + OpenStreetMap) will turn these districts into the driveable browser world.
+4. **Real geography.** Spawns attach to Seattle districts weighted by class affinity. The geo-tile pipeline (Overture Maps + OpenStreetMap) will turn these districts into the driveable browser world.
 5. **Player-made everything.** Survey tools, harvesters, forges, vehicle mods, weapons — crafted by players from specific resource lots with provenance, then sold in a player market.
 
 ## Visual direction
