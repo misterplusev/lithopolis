@@ -19,6 +19,7 @@ import {
 import { json, error, clampInt } from './http';
 import { handleGameRequest } from './game';
 import { handleGeoRequest } from './geo';
+import { handlePhase3Request, runPhase3Cron } from './phase3';
 
 export interface Env {
   DB: D1Database;
@@ -468,6 +469,13 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
     return handleGeoRequest(env, path, method);
   }
   if (
+    path.startsWith('/api/v1/claims') ||
+    path.startsWith('/api/v1/market') ||
+    path.startsWith('/api/v1/jobs')
+  ) {
+    return handlePhase3Request(request, env, path, method);
+  }
+  if (
     path.startsWith('/api/v1/auth') ||
     path.startsWith('/api/v1/player') ||
     path === '/api/v1/survey' ||
@@ -535,6 +543,7 @@ async function handleScheduled(env: Env): Promise<void> {
     .run();
   await env.DB.prepare("UPDATE spawns SET state = 'DEPLETED' WHERE state = 'ACTIVE' AND extracted_units >= pool_units")
     .run();
+  await runPhase3Cron(env);
 }
 
 export default {

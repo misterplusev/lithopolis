@@ -1,3 +1,4 @@
+import { cellKey, hexCorners, hexToWorld, inZoneBounds, zoneCells } from '@lithopolis/core';
 import { isAmbientOn, toggleAmbient } from './audio';
 
 interface PlayerInfo {
@@ -76,6 +77,52 @@ interface SurveySpawn {
   scanExpiresAt: string;
 }
 
+interface ClaimCell {
+  q: number;
+  r: number;
+  key: string;
+  username: string;
+  expiresAt: string;
+}
+
+interface ClaimList {
+  zoneId: string;
+  hexRadius: number;
+  avgConcentration: number;
+  mine: ClaimCell[];
+  turf: ClaimCell[];
+}
+
+interface Listing {
+  id: number;
+  kind: 'lot' | 'item';
+  refId: number;
+  seller: string;
+  price: number;
+  createdAt: string;
+  name?: string;
+  class?: string;
+  units?: number;
+  stats?: Record<string, number>;
+  spawnId?: string;
+  itemKind?: string;
+  quality?: number;
+  condition?: number;
+}
+
+interface Job {
+  id: number;
+  zoneId: string;
+  type: string;
+  title: string;
+  brief: string;
+  requirement: Record<string, unknown>;
+  reward: number;
+  expiresAt: string;
+  status: string;
+  acceptedBy?: number | null;
+}
+
 interface GeoTile {
   zoneId: string;
   zoneName: string;
@@ -127,6 +174,12 @@ const state = {
   slotLots: [] as (number | null)[],
   experimentPoints: 0,
   busy: false,
+  claims: null as ClaimList | null,
+  listings: [] as Listing[],
+  jobs: [] as Job[],
+  myJobs: [] as Job[],
+  selectedCell: null as string | null,
+  claimMode: false,
 };
 
 function $(sel: string): HTMLElement | null {
@@ -617,6 +670,358 @@ function renderCraft(): void {
   });
 }
 
+// ===================== PHASE 3: CLAIMS / MARKET / JOBS =====================
+
+async function loadClaims(zoneId?: string): Promise<void> {
+  const zone = zoneId ?? state.currentZone;
+  state.claims = await api<ClaimList>(`/api/v1/claims?zoneId=${zone}`);
+}
+
+async function loadListings(): Promise<void> {
+  const res = await api<{ listings: Listing[] }>('/api/v1/market/listings?limit=60');
+  state.listings = res.listings;
+}
+
+async function loadJobs(): Promise<void> {
+  const [open, mine] = await Promise.all([
+    api<{ jobs: Job[] }>(`/api/v1/jobs?zoneId=${state.currentZone}&scope=open`),
+    api<{ jobs: Job[] }>(`/api/v1/jobs?scope=mine`),
+  ]);
+  state.jobs = open.jobs;
+  state.myJobs = mine.jobs;
+}
+
+function drawClaims(): void {
+  const canvas = $('#claim-canvas') as HTMLCanvasElement | null;
+  const tile = state.tile;
+  const claims = state.claims;
+  if (!canvas || !tile || !claims) return;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  ctx.scale(dpr, dpr);
+  const width = rect.width;
+  const height = rect.height;
+
+  const cells = zoneCells(claims.hexRadius);
+  // world bounds from hex extent
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const cell of cells) {
+    for (const [cx, cy] of hexCorners(cell)) {
+      if (cx < minX) minX = cx;
+      if (cy < minY) minY = cy;
+      if (cx > maxX) maxX = cx;
+      if (cy > maxY) maxY = cy;
+    }
+  }
+  const spanX = Math.max(1, maxX - minX);
+  const spanY = Math.max(1, maxY - minY);
+  const padding = 12;
+  const scale = Math.min((width - padding * 2) / spanX, (height - padding * 2) / spanY);
+  const offsetX = (width - spanX * scale) / 2;
+  const offsetY = (height - spanY * scale) / 2;
+  const sx = (x: number) => offsetX + (x - minX) * scale;
+  const sy = (y: number) => offsetY + (maxY - y) * scale;
+
+  ctx.fillStyle = '#0a0f0f';
+  ctx.fillRect(0, 0, width, height);
+
+  const mineKeys = new Set(claims.mine.map((c) => c.key));
+  const turfByKey = new Map(claims.turf.map((c) => [c.key, c]));
+
+  for (const cell of cells) {
+    const key = cellKey(cell);
+    const corners = hexCorners(cell);
+    ctx.beginPath();
+    corners.forEach(([x, y], i) => {
+      const px = sx(x);
+      const py = sy(y);
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.closePath();
+    const owner = turfByKey.get(key);
+    if (owner && mineKeys.has(key)) ctx.fillStyle = 'rgba(217, 139, 74, 0.5)';
+    else if (owner) ctx.fillStyle = 'rgba(63, 183, 160, 0.22)';
+    else ctx.fillStyle = 'rgba(232, 226, 212, 0.03)';
+    ctx.fill();
+    ctx.strokeStyle = state.selectedCell === key ? '#f0c05a' : 'rgba(232, 226, 212, 0.12)';
+    ctx.lineWidth = state.selectedCell === key ? 2 : 0.6;
+    ctx.stroke();
+  }
+
+  // store transform for click mapping
+  (canvas as HTMLCanvasElement & { _transform?: unknown })._transform = { sx, sy, scale, minX, minY, cells };
+}
+
+function mapClickToCell(canvas: HTMLCanvasElement, clientX: number, clientY: number): string | null {
+  const rect = canvas.getBoundingClientRect();
+  const x = clientX - rect.left;
+  const y = clientY - rect.top;
+  const tr = (canvas as HTMLCanvasElement & { _transform?: { sx: (n: number) => number; sy: (n: number) => number; scale: number; minX: number; minY: number; cells: { q: number; r: number }[] } })._transform;
+  if (!tr) return null;
+  // invert: worldX = (x - offsetX)/scale + minX; but we stored sx only. Approximate by nearest cell center.
+  let best: { q: number; r: number } | null = null;
+  let bestDist = Infinity;
+  for (const cell of tr.cells) {
+    const [wx, wy] = hexToWorld(cell);
+    const px = tr.sx(wx);
+    const py = tr.sy(wy);
+    const d = (px - x) ** 2 + (py - y) ** 2;
+    if (d < bestDist) {
+      bestDist = d;
+      best = cell;
+    }
+  }
+  if (!best) return null;
+  if (!inZoneBounds(best)) return null;
+  return cellKey(best);
+}
+
+function renderClaims(): void {
+  const panel = $('#tab-claims');
+  if (!panel) return;
+  const claims = state.claims;
+  const zoneOptions = Object.entries(ZONE_NAMES)
+    .map(([id, name]) => `<option value="${id}" ${id === state.currentZone ? 'selected' : ''}>${esc(name)}</option>`)
+    .join('');
+  panel.innerHTML = `
+    <div class="map-controls">
+      <label class="sort-label">District <select id="claim-zone">${zoneOptions}</select></label>
+      <div class="claim-actions">
+        <button class="btn small ${state.claimMode ? 'primary' : ''}" id="claim-toggle" type="button">${state.claimMode ? 'Claiming: ON' : 'Place Harvester'}</button>
+        <button class="btn small" id="claim-collect" type="button">Collect turf income</button>
+      </div>
+    </div>
+    <div class="map-wrap"><canvas id="claim-canvas"></canvas></div>
+    <p class="game-note">Click a hex to select it, then "Place Harvester" to claim (50◈ stake, 15◈/day upkeep, +10% harvest yield per claim up to +50%). Turf pays passive income from the district's live concentration.</p>
+    <div class="claim-legend">
+      <span><i class="sw mine"></i> your turf</span>
+      <span><i class="sw other"></i> rival turf</span>
+      <span><i class="sw free"></i> open ground</span>
+      <span id="claim-avg">${claims ? `avg conc ${claims.avgConcentration}` : ''}</span>
+    </div>
+    <div class="claim-list" id="claim-list"></div>`;
+
+  panel.querySelector<HTMLSelectElement>('#claim-zone')?.addEventListener('change', async (event) => {
+    const zoneId = (event.target as HTMLSelectElement).value;
+    try {
+      if (state.me && zoneId !== state.me.zoneId) {
+        await api('/api/v1/player/move', { method: 'POST', body: JSON.stringify({ zoneId }) });
+        await refreshMe();
+      }
+      await loadGeo(zoneId);
+      await loadClaims(zoneId);
+      drawClaims();
+    } catch (err) {
+      status(err instanceof Error ? err.message : 'Move failed', 'err');
+    }
+  });
+
+  panel.querySelector('#claim-toggle')?.addEventListener('click', () => {
+    state.claimMode = !state.claimMode;
+    renderClaims();
+    drawClaims();
+  });
+
+  panel.querySelector('#claim-collect')?.addEventListener('click', async () => {
+    try {
+      const res = await api<{ income: number; claims: number }>('/api/v1/claims/collect', { method: 'POST' });
+      status(`Collected ${res.income} credits from ${res.claims} claims.`);
+      await refreshMe();
+    } catch (err) {
+      status(err instanceof Error ? err.message : 'Collect failed', 'err');
+    }
+  });
+
+  const canvas = panel.querySelector<HTMLCanvasElement>('#claim-canvas');
+  canvas?.addEventListener('click', (event) => {
+    const key = mapClickToCell(canvas, event.clientX, event.clientY);
+    if (!key) return;
+    state.selectedCell = key;
+    if (state.claimMode) {
+      void placeClaim(key);
+    } else {
+      drawClaims();
+    }
+  });
+
+  drawClaims();
+  renderClaimList();
+}
+
+async function placeClaim(key: string): Promise<void> {
+  try {
+    const res = await api<{ stake: number }>('/api/v1/claims/place', {
+      method: 'POST',
+      body: JSON.stringify({ zoneId: state.currentZone, cell: key }),
+    });
+    status(`Turf claimed for ${res.stake} credits. Upkeep 15/day.`);
+    state.claimMode = false;
+    state.selectedCell = null;
+    await loadClaims();
+    await refreshMe();
+    renderClaims();
+  } catch (err) {
+    status(err instanceof Error ? err.message : 'Claim failed', 'err');
+  }
+}
+
+function renderClaimList(): void {
+  const el = $('#claim-list');
+  const claims = state.claims;
+  if (!el || !claims) return;
+  if (claims.mine.length === 0) {
+    el.innerHTML = '<p class="game-note">You hold no turf here yet.</p>';
+    return;
+  }
+  el.innerHTML = claims.mine
+    .map((c) => `<span class="claim-chip mine">${esc(c.key)}</span>`)
+    .join('');
+}
+
+function renderMarket(): void {
+  const panel = $('#tab-market');
+  if (!panel) return;
+  const lotOptions = state.lots
+    .map((lot) => `<option value="lot:${lot.id}">${esc(lot.name)} (${lot.units}u, ${esc(lot.class)})</option>`)
+    .join('');
+  const itemOptions = state.items
+    .map((item) => `<option value="item:${item.id}">${esc(item.name)} (q${(item.quality * 100).toFixed(0)})</option>`)
+    .join('');
+  const rows = state.listings
+    .map((l) => {
+      const detail = l.kind === 'lot' ? `${l.units}u ${esc(l.class ?? '')}` : `${esc(l.itemKind ?? '')} q${((l.quality ?? 0) * 100).toFixed(0)}`;
+      return `<div class="market-row">
+        <span class="class-pill" data-class="${esc(l.class ?? '')}">${l.kind}</span>
+        <b>${esc(l.name ?? '?')}</b>
+        <span class="muted">${detail}</span>
+        <span class="muted">by ${esc(l.seller)}</span>
+        <span class="price">${l.price}◈</span>
+        <button class="btn small buy-btn" data-listing="${l.id}" type="button">Buy</button>
+      </div>`;
+    })
+    .join('');
+  panel.innerHTML = `
+    <div class="market-layout">
+      <div class="market-board">
+        <h3 class="inv-title">Open orders</h3>
+        ${rows || '<p class="game-note">The board is empty. List something.</p>'}
+      </div>
+      <div class="market-sell">
+        <h3 class="inv-title">Sell</h3>
+        <label class="craft-slot">Asset
+          <select id="sell-asset"><option value="">— choose —</option>${lotOptions}${itemOptions}</select>
+        </label>
+        <label class="craft-slot">Price (credits)
+          <input type="number" id="sell-price" min="1" max="1000000" value="25" />
+        </label>
+        <button class="btn small primary" id="sell-btn" type="button">List it (5% tax on sale)</button>
+        <p class="game-note">Lots and items transfer directly to the buyer. Tax is burned as a sink.</p>
+      </div>
+    </div>`;
+
+  panel.querySelectorAll<HTMLButtonElement>('.buy-btn').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const listingId = Number(button.dataset.listing);
+      if (!Number.isInteger(listingId)) return;
+      button.disabled = true;
+      try {
+        const res = await api<{ price: number; tax: number }>('/api/v1/market/buy', {
+          method: 'POST',
+          body: JSON.stringify({ listingId }),
+        });
+        status(`Bought for ${res.price} credits (tax ${res.tax}).`);
+        await Promise.all([loadListings(), loadInventory(), refreshMe()]);
+        renderMarket();
+      } catch (err) {
+        status(err instanceof Error ? err.message : 'Buy failed', 'err');
+        button.disabled = false;
+      }
+    });
+  });
+
+  panel.querySelector('#sell-btn')?.addEventListener('click', async () => {
+    const asset = (panel.querySelector<HTMLSelectElement>('#sell-asset')?.value ?? '');
+    const price = Number(panel.querySelector<HTMLInputElement>('#sell-price')?.value ?? 0);
+    if (!asset) {
+      status('Choose an asset to sell.', 'err');
+      return;
+    }
+    const [kind, refIdRaw] = asset.split(':');
+    const refId = Number(refIdRaw);
+    try {
+      await api('/api/v1/market/list', {
+        method: 'POST',
+        body: JSON.stringify({ kind, refId, price }),
+      });
+      status('Listed on the market.');
+      await loadListings();
+      renderMarket();
+    } catch (err) {
+      status(err instanceof Error ? err.message : 'List failed', 'err');
+    }
+  });
+}
+
+function renderJobs(): void {
+  const panel = $('#tab-jobs');
+  if (!panel) return;
+  const jobCard = (job: Job, actionable: boolean) => {
+    const req = job.requirement as { class?: string; units?: number; schematicId?: string };
+    const reqText = job.type === 'craft' ? `needs ${esc(req.schematicId ?? '')}` : `${req.units}u ${esc(req.class ?? '')}`;
+    const action = actionable
+      ? job.status === 'OPEN'
+        ? `<button class="btn small accept-btn" data-job="${job.id}" type="button">Accept</button>`
+        : `<button class="btn small complete-btn primary" data-job="${job.id}" type="button">Complete</button>`
+      : '';
+    return `<div class="job-card" data-type="${esc(job.type)}">
+      <div class="job-head"><span class="kind-pill">${esc(job.type)}</span><b>${esc(job.title)}</b><span class="price">${job.reward}◈</span></div>
+      <p class="job-brief">${esc(job.brief)}</p>
+      <div class="job-foot"><span class="muted">${reqText} · expires ${esc(job.expiresAt.slice(0, 16))}Z</span>${action}</div>
+    </div>`;
+  };
+  panel.innerHTML = `
+    <div class="jobs-layout">
+      <div>
+        <h3 class="inv-title">Job board · ${esc(ZONE_NAMES[state.currentZone] ?? state.currentZone)}</h3>
+        <div class="job-list">${state.jobs.map((j) => jobCard(j, true)).join('') || '<p class="game-note">No open jobs here right now.</p>'}</div>
+      </div>
+      <div>
+        <h3 class="inv-title">Your contracts</h3>
+        <div class="job-list">${state.myJobs.map((j) => jobCard(j, true)).join('') || '<p class="game-note">No active contracts. Accept one from the board.</p>'}</div>
+      </div>
+    </div>`;
+
+  panel.querySelectorAll<HTMLButtonElement>('.accept-btn').forEach((button) => {
+    button.addEventListener('click', async () => {
+      try {
+        await api('/api/v1/jobs/accept', { method: 'POST', body: JSON.stringify({ jobId: Number(button.dataset.job) }) });
+        status('Contract accepted.');
+        await loadJobs();
+        renderJobs();
+      } catch (err) {
+        status(err instanceof Error ? err.message : 'Accept failed', 'err');
+      }
+    });
+  });
+  panel.querySelectorAll<HTMLButtonElement>('.complete-btn').forEach((button) => {
+    button.addEventListener('click', async () => {
+      try {
+        const res = await api<{ reward: number }>('/api/v1/jobs/complete', { method: 'POST', body: JSON.stringify({ jobId: Number(button.dataset.job) }) });
+        status(`Contract paid: ${res.reward} credits.`);
+        await Promise.all([loadJobs(), loadInventory(), refreshMe()]);
+        renderJobs();
+      } catch (err) {
+        status(err instanceof Error ? err.message : 'Complete failed', 'err');
+      }
+    });
+  });
+}
+
 function renderGame(): void {
   const root = $('#game-root');
   if (!root || !state.me) return;
@@ -627,11 +1032,17 @@ function renderGame(): void {
         <button class="game-tab active" data-tab="map" type="button">Map</button>
         <button class="game-tab" data-tab="inventory" type="button">Inventory</button>
         <button class="game-tab" data-tab="craft" type="button">Forge</button>
+        <button class="game-tab" data-tab="market" type="button">Market</button>
+        <button class="game-tab" data-tab="jobs" type="button">Jobs</button>
+        <button class="game-tab" data-tab="claims" type="button">Turf</button>
       </div>
       <div class="game-tab-panels">
         <div class="game-tab-panel" id="tab-map"></div>
         <div class="game-tab-panel hidden" id="tab-inventory"></div>
         <div class="game-tab-panel hidden" id="tab-craft"></div>
+        <div class="game-tab-panel hidden" id="tab-market"></div>
+        <div class="game-tab-panel hidden" id="tab-jobs"></div>
+        <div class="game-tab-panel hidden" id="tab-claims"></div>
       </div>
       <p class="game-status" id="game-status" role="status"></p>
     </div>`;
@@ -639,6 +1050,9 @@ function renderGame(): void {
   renderMap();
   renderInventory();
   renderCraft();
+  renderMarket();
+  renderJobs();
+  renderClaims();
   root.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((button) => {
     button.addEventListener('click', () => {
       const tab = button.dataset.tab;
@@ -647,6 +1061,7 @@ function renderGame(): void {
         panel.classList.toggle('hidden', panel.id !== `tab-${tab}`);
       });
       if (tab === 'map') drawMap();
+      if (tab === 'claims') drawClaims();
     });
   });
 }
@@ -663,6 +1078,7 @@ export async function initGame(): Promise<void> {
   if (state.me) {
     await Promise.all([loadSchematics(), loadInventory()]);
     await loadGeo(state.currentZone);
+    await Promise.all([loadClaims(), loadListings(), loadJobs()]);
     render();
   }
   window.addEventListener('resize', () => {

@@ -423,7 +423,13 @@ async function handleHarvest(request: Request, env: GameEnv, user: SessionUser):
   if (!tool) return error(400, 'no_tool', 'You need a Hand Harvester with charges');
 
   const remaining = spawn.pool_units - spawn.extracted_units;
-  const units = Math.min(remaining, harvestYield(scan.concentration, tool.quality));
+  const claimRow = await env.DB.prepare(
+    `SELECT COUNT(*) AS c FROM claims WHERE player_id = ? AND zone_id = ? AND state = 'ACTIVE' AND expires_at > ?`,
+  )
+    .bind(user.userId, player.zone_id, nowIso)
+    .first<{ c: number }>();
+  const claimBonus = 1 + Math.min(0.5, 0.1 * (claimRow?.c ?? 0));
+  const units = Math.min(remaining, Math.round(harvestYield(scan.concentration, tool.quality) * claimBonus));
   if (units <= 0) return error(400, 'no_yield', 'Nothing to harvest');
 
   const stats = parseStatsObject((await loadSpawnStats(env, [spawnId])).get(spawnId));
