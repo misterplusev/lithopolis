@@ -6,7 +6,7 @@ LITHOPOLIS is a browser-native, open-world economy MMO built on real geography. 
 
 - **Launch district:** Seattle, Washington (Downtown & Pike Place, South Lake Union, University District, Elliott Bay Waterfront, Georgetown & SODO, Fremont & Ballard)
 - **Stack:** Cloudflare Workers + D1 + static assets, TypeScript monorepo, GitHub Actions
-- **Status:** Phase 2 — playable slice live: accounts, real Seattle OSM geo-tiles, survey → harvest → craft loop, inventory + provenance, procedural hero art and ambient audio
+- **Status:** Phase 3 — turf, vending & jobs live: hex claims with upkeep/income, player market + ledger, mafia-flavored job board, on top of the Phase 2 survey → harvest → craft loop
 
 ## Live
 
@@ -20,6 +20,14 @@ LITHOPOLIS is a browser-native, open-world economy MMO built on real geography. 
   - `GET /api/v1/resources/:id`
   - `GET /api/v1/waves/:day`
   - `POST /api/v1/waitlist` `{ "handle": "name", "contact": "optional" }`
+
+## Phase 3 — turf, vending, jobs
+
+- **Hex turf claims:** flat-top hex grid per district (120 m cells, radius 9). Place a harvester to claim a cell (50◈ stake, 15◈/day upkeep, 24 h). Claims pay passive income from live district concentration and grant +10% harvest yield each (cap +50%). Turf is visible to all players.
+- **Vending market:** list lots/items, buy orders, direct transfer, 5% tax sink, immutable `ledger` for every credit movement.
+- **Job board:** daily deterministic mafia-flavored contracts (deliver / craft / racket) per district; accept → complete → paid.
+- **Cron:** daily wave, claim upkeep/decay, job expiry.
+- Endpoints: `/api/v1/claims`, `/api/v1/claims/place`, `/api/v1/claims/collect`, `/api/v1/market/*`, `/api/v1/jobs*`. See `docs/0005_PHASE3_ECONOMY.md`.
 
 ## Playable slice (Phase 2)
 
