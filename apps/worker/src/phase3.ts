@@ -276,12 +276,12 @@ async function handleMarketList(request: Request, env: Env, user: SessionUser): 
     .first();
   if (existing) return error(409, 'already_listed', 'Already on the market');
 
-  await env.DB.prepare(
+  const insert = await env.DB.prepare(
     `INSERT INTO listings (seller_id, kind, ref_id, price_credits, created_at, status) VALUES (?, ?, ?, ?, ?, 'OPEN')`,
   )
     .bind(user.userId, kind, refId, price, nowIso())
     .run();
-  return json({ ok: true, kind, refId, price });
+  return json({ ok: true, id: Number(insert.meta.last_row_id), kind, refId, price });
 }
 
 async function handleMarketUnlist(request: Request, env: Env, user: SessionUser): Promise<Response> {
